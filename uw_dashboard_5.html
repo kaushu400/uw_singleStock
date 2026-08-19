@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options Positioning Dashboard · Unusual Whales</title>
+<style>
+  :root{
+    color-scheme: dark;
+    --plane:#0d0d0d; --surface:#1a1a19; --surface-2:#212120;
+    --ink:#ffffff; --ink-2:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --axis:#383835; --border:rgba(255,255,255,0.10);
+    --pos:#3987e5; --neg:#e66767;
+    --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
+    --buy:#199e70; --sell:#d95926; --spot:#eda100;
+  }
+  :root[data-theme="light"]{
+    color-scheme: light;
+    --plane:#f9f9f7; --surface:#fcfcfb; --surface-2:#f3f2ee;
+    --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+    --grid:#e1e0d9; --axis:#c3c2b7; --border:rgba(11,11,11,0.10);
+    --pos:#2a78d6; --neg:#e34948; --buy:#1baf7a; --sell:#eb6834; --spot:#c98500;
+  }
+  *{box-sizing:border-box} html,body{margin:0}
+  body{background:var(--plane); color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif; font-size:14px; line-height:1.45; padding:20px}
+  a{color:var(--pos); text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1160px; margin:0 auto}
+  /* control bar */
+  .ctl{display:flex; flex-wrap:wrap; gap:10px; align-items:center; background:var(--surface);
+    border:1px solid var(--border); border-radius:14px; padding:12px 14px; margin-bottom:14px}
+  .ctl input{background:var(--surface-2); color:var(--ink); border:1px solid var(--border);
+    border-radius:9px; padding:9px 11px; font-size:14px; font-family:inherit}
+  .ctl input#tk{width:120px; text-transform:uppercase; font-weight:700; letter-spacing:.02em}
+  .ctl input#tok{flex:1; min-width:200px; letter-spacing:.05em}
+  .ctl button{cursor:pointer; border:none; border-radius:9px; padding:9px 16px; font-size:14px; font-weight:600}
+  .btn-go{background:var(--pos); color:#fff}
+  .btn-ghost{background:var(--surface-2); color:var(--ink-2); border:1px solid var(--border)!important}
+  .lbl{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-right:-4px}
+  .status{margin-left:auto; font-size:12.5px; color:var(--muted); display:flex; align-items:center; gap:7px}
+  .dot{width:9px; height:9px; border-radius:50%; background:var(--muted)}
+  .dot.ok{background:var(--good)} .dot.err{background:var(--critical)} .dot.warn{background:var(--warning)} .dot.load{background:var(--warning); animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.3}}
+  .hint{font-size:11.5px; color:var(--muted); margin:2px 2px 16px}
+  /* banner / errors */
+  .banner{border-radius:12px; padding:14px 16px; margin-bottom:16px; font-size:13px; display:none}
+  .banner.show{display:block}
+  .banner.err{background:color-mix(in srgb,var(--critical) 14%,var(--surface)); border:1px solid var(--critical)}
+  .banner.info{background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--warning)}
+  .banner b{color:var(--ink)}
+  /* header */
+  header{display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px 26px; margin-bottom:6px}
+  .tkr{font-size:28px; font-weight:700; letter-spacing:-.01em}
+  .tkr small{font-size:13px; font-weight:500; color:var(--muted); margin-left:8px}
+  .price{font-size:28px; font-weight:700; font-variant-numeric:tabular-nums}
+  .chg{font-size:13.5px; font-weight:600}
+  .down{color:var(--neg)} .up{color:var(--good)}
+  .meta{margin-left:auto; text-align:right; color:var(--ink-2); font-size:12px}
+  .toggle{cursor:pointer; background:var(--surface-2); color:var(--ink-2);
+    border:1px solid var(--border); border-radius:8px; padding:5px 10px; font-size:12px}
+  .snapbar{display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; font-size:12px;
+    color:var(--muted); margin:10px 0 16px; padding-bottom:14px; border-bottom:1px solid var(--grid)}
+  .pill{background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:3px 10px; color:var(--ink-2)}
+  .verdict{background:var(--surface); border:1px solid var(--border); border-left:4px solid var(--warning);
+    border-radius:12px; padding:14px 16px; margin-bottom:18px}
+  .verdict h2{margin:0 0 4px; font-size:15px} .verdict p{margin:0; color:var(--ink-2); font-size:13px}
+  #view{display:none} #view.show{display:block}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px}
+  .card.full{grid-column:1/-1}
+  .card h3{margin:0 0 2px; font-size:14px}
+  .card .sub{margin:0 0 12px; font-size:11.5px; color:var(--muted)}
+  .card h3 .lnk{float:right; font-size:11px; font-weight:500}
+  .ladder{display:flex; flex-direction:column}
+  .rung{display:grid; grid-template-columns:88px 1fr; gap:12px; align-items:center; padding:9px 0; border-top:1px solid var(--grid)}
+  .rung:first-child{border-top:none}
+  .rung .lv{font-weight:700; font-variant-numeric:tabular-nums; text-align:right}
+  .rung .zone{font-size:12px; color:var(--ink-2)}
+  .rung .tag{display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase;
+    letter-spacing:.03em; padding:2px 7px; border-radius:5px; margin-right:8px; color:#fff}
+  .rung.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--spot) 20%,transparent),transparent)}
+  .t-res{background:var(--pos)} .t-flip{background:var(--good)} .t-spot{background:var(--spot); color:#000}
+  .t-sup{background:var(--sell)} .t-pain{background:var(--serious); color:#000}
+  .gx{display:flex; flex-direction:column; gap:2px; font-variant-numeric:tabular-nums}
+  .gxrow{display:grid; grid-template-columns:52px 1fr 1fr; align-items:center; height:15px; font-size:11px}
+  .gxrow .k{color:var(--muted); text-align:right; padding-right:8px}
+  .gxrow .neg,.gxrow .pos{position:relative; height:13px; display:flex; align-items:center}
+  .gxrow .neg{justify-content:flex-end; border-right:1.5px solid var(--axis)}
+  .gxrow .pos{border-left:1.5px solid var(--axis); margin-left:-1.5px}
+  .gxrow .bar{height:11px; border-radius:3px; flex:none}
+  .gxrow .bar.n{background:var(--neg)} .gxrow .bar.p{background:var(--pos)}
+  .gxrow.spot .k{color:var(--spot); font-weight:700}
+  .gxrow.spot{background:color-mix(in srgb,var(--spot) 16%,transparent)}
+  .gxrow .vlab{font-size:10px; color:var(--ink-2); padding:0 5px; white-space:nowrap}
+  .gxrow .vlab.in{color:#fff; padding:0 6px 0 4px; font-weight:600}
+  .gxaxis{display:grid; grid-template-columns:52px 1fr 1fr; font-size:10px; color:var(--muted); margin-top:6px}
+  .gxaxis .c{text-align:center}
+  .legend{display:flex; gap:14px; font-size:11px; color:var(--ink-2); margin-bottom:10px; flex-wrap:wrap}
+  .legend i{display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px}
+  table{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; font-size:12.5px}
+  th,td{padding:6px 6px; text-align:right} th{color:var(--muted); font-weight:600; font-size:10.5px;
+    text-transform:uppercase; letter-spacing:.03em; border-bottom:1px solid var(--grid)}
+  td:first-child,th:first-child{text-align:left}
+  tbody tr{border-top:1px solid var(--grid)} tbody tr:first-child{border-top:none}
+  .net-buy{color:var(--buy); font-weight:600} .net-sell{color:var(--sell); font-weight:600}
+  .hi{background:color-mix(in srgb,var(--spot) 14%,transparent)}
+  .note{font-size:11px; color:var(--muted); margin-top:10px}
+  footer{margin-top:20px; padding-top:14px; border-top:1px solid var(--grid); font-size:12px; color:var(--muted)}
+  .links{display:flex; flex-wrap:wrap; gap:10px 16px; margin-top:8px}
+  .skel{color:var(--muted); padding:40px 0; text-align:center; font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- CONTROL BAR -->
+  <div class="ctl">
+    <span class="lbl">Ticker</span>
+    <input id="tk" value="MU" maxlength="8" autocomplete="off" spellcheck="false">
+    <span class="lbl">UW API token</span>
+    <input id="tok" type="password" placeholder="paste your Unusual Whales API token" autocomplete="off">
+    <input id="proxy" placeholder="proxy URL (optional) — https://…workers.dev" autocomplete="off" spellcheck="false" style="flex:1;min-width:190px">
+    <button class="btn-go" onclick="go()">Load</button>
+    <button class="btn-ghost" onclick="go()" title="Re-pull latest">↻ Refresh</button>
+    <button class="toggle" onclick="tog()">◐</button>
+    <span class="status"><span class="dot" id="dot"></span><span id="stxt">enter token to begin</span></span>
+  </div>
+  <div class="hint">Token is stored locally on this device and sent only to Unusual Whales (via your proxy if set). Get it from Unusual Whales → Settings → API. <b>Proxy URL</b>: leave blank to call the API directly (works only if CORS allows it); set it to your Cloudflare Worker URL to bypass CORS.</div>
+
+  <div class="banner" id="banner"></div>
+
+  <div class="skel" id="skel">Enter your API token and a ticker, then press <b>Load</b> to pull live data.</div>
+
+  <div id="view">
+    <header>
+      <div class="tkr"><span id="h-tk">—</span> <small id="h-name"></small></div>
+      <div><span class="price" id="h-price">—</span> <span class="chg" id="h-chg"></span></div>
+      <div class="meta">
+        <div>Fetched: <b id="h-fetched">—</b></div>
+        <div id="h-earn"></div>
+      </div>
+    </header>
+
+    <div class="snapbar" id="pills"></div>
+
+    <div class="verdict">
+      <h2 id="v-title">Positioning summary</h2>
+      <p id="v-body"></p>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Key levels <a class="lnk" id="ln-stock" target="_blank">live ↗</a></h3>
+        <p class="sub">Computed from live gamma structure + front-expiry max pain</p>
+        <div class="ladder" id="ladder"></div>
+      </div>
+
+      <div class="card">
+        <h3>Dealer gamma by strike (GEX) <a class="lnk" id="ln-gex" target="_blank">live ↗</a></h3>
+        <p class="sub" id="gx-sub">Net call+put spot GEX around spot</p>
+        <div class="legend">
+          <span><i style="background:var(--neg)"></i>Negative — amplifies moves</span>
+          <span><i style="background:var(--pos)"></i>Positive — dampens moves</span>
+        </div>
+        <div class="gx" id="gx"></div>
+        <div class="gxaxis"><span></span><span class="c">◀ negative</span><span class="c">positive ▶</span></div>
+        <p class="note" id="gx-note"></p>
+      </div>
+
+      <div class="card">
+        <h3>Options flow — buying vs selling <a class="lnk" id="ln-flow" target="_blank">live ↗</a></h3>
+        <p class="sub">Net premium (ask − bid), $M, by expiry · latest session</p>
+        <table><thead><tr><th>Expiry</th><th>Calls net</th><th>Puts net</th><th>Read</th></tr></thead>
+        <tbody id="flow"></tbody></table>
+        <p class="note">Positive = net bought at ask; negative = net sold at bid.</p>
+      </div>
+
+      <div class="card">
+        <h3>Dark-pool blocks <a class="lnk" id="ln-dp" target="_blank">live ↗</a></h3>
+        <p class="sub">Largest off-exchange prints · heaviest-premium price highlighted</p>
+        <table><thead><tr><th>Time</th><th>Price</th><th>Size</th><th>Premium</th></tr></thead>
+        <tbody id="dp"></tbody></table>
+        <p class="note" id="dp-note"></p>
+      </div>
+
+      <div class="card full">
+        <h3>Max pain by expiry <a class="lnk" id="ln-mp" target="_blank">live ↗</a></h3>
+        <p class="sub">Price of maximum option-holder loss — a soft magnet. Spot marked ●.</p>
+        <table><thead><tr id="mp-head"></tr></thead><tbody><tr id="mp-row"></tr></tbody></table>
+        <p class="note">Expiries with max pain far below spot signal heavy downside put open interest.</p>
+      </div>
+    </div>
+
+    <footer>
+      <b>Refresh at source (live on Unusual Whales):</b>
+      <div class="links" id="links"></div>
+      <p style="margin-top:12px">Live data via the Unusual Whales API. GEX is a modeled dealer-positioning estimate, not confirmed positioning; option volume isn't confirmed as new open interest until the next morning's OI update. Key levels are mechanically derived, not trade advice.</p>
+    </footer>
+  </div>
+</div>
+
+<script>
+"use strict";
+var BASE='https://api.unusualwhales.com';
+var TOKEN='', TICKER='MU', NAME='', PROXY='', GEX_ERR='';
+function reasonStr(e){ if(e&&e.status)return 'HTTP '+e.status+(e.body?(' — '+String(e.body).replace(/\s+/g,' ').slice(0,120)):''); return 'blocked before a response (network/CORS)'; }
+
+// ---- persistence (works for a saved local file; silently skipped in sandboxed contexts) ----
+function saveCfg(){try{localStorage.setItem('uw_token',TOKEN);localStorage.setItem('uw_ticker',TICKER);localStorage.setItem('uw_proxy',PROXY);}catch(e){}}
+function loadCfg(){try{TOKEN=localStorage.getItem('uw_token')||'';TICKER=localStorage.getItem('uw_ticker')||'MU';PROXY=localStorage.getItem('uw_proxy')||'';}catch(e){}}
+
+function tog(){var r=document.documentElement;r.setAttribute('data-theme',r.getAttribute('data-theme')==='dark'?'light':'dark');}
+function setStatus(cls,txt){document.getElementById('dot').className='dot '+cls;document.getElementById('stxt').textContent=txt;}
+function banner(kind,html){var b=document.getElementById('banner');b.className='banner show '+kind;b.innerHTML=html;}
+function clearBanner(){document.getElementById('banner').className='banner';}
+
+function num(x){if(x==null)return 0;if(typeof x==='number')return x;var n=parseFloat(x);return isNaN(n)?0:n;}
+function rows(j){if(!j)return[];if(Array.isArray(j))return j;return j.data||j.result||j.chains||[];}
+function netGex(r){
+  if(r.call_gex!=null||r.put_gex!=null)return num(r.call_gex)+num(r.put_gex);
+  if(r.call_gamma_oi!=null||r.put_gamma_oi!=null)return num(r.call_gamma_oi)+num(r.put_gamma_oi);
+  if(r.gamma_per_one_percent_move_oi!=null)return num(r.gamma_per_one_percent_move_oi);
+  if(r.gex!=null)return num(r.gex);
+  return 0;
+}
+function fmtK(v){var a=Math.abs(v);var s=v>0?'+':(v<0?'-':'');return s+(a>=1000?(a/1000).toFixed(1)+'k':Math.round(a));}
+function fmtUSD(v){var a=Math.abs(v);if(a>=1e9)return '$'+(a/1e9).toFixed(2)+'B';if(a>=1e6)return '$'+(a/1e6).toFixed(0)+'M';if(a>=1e3)return '$'+(a/1e3).toFixed(0)+'k';return '$'+Math.round(a);}
+function fmtPx(v){return '$'+Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+function fmtSize(v){var a=Math.abs(v);return a>=1e6?(a/1e6).toFixed(1)+'M':a>=1e3?(a/1e3).toFixed(0)+'k':String(Math.round(a));}
+function tstr(iso){try{var d=new Date(iso);return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});}catch(e){return iso;}}
+
+function apiBase(){var b=(PROXY||BASE).trim();return b.replace(/\/+$/,'');}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+async function api(path){
+  var lastErr;
+  for(var attempt=0;attempt<2;attempt++){
+    try{
+      var r=await fetch(apiBase()+path,{headers:{'Authorization':'Bearer '+TOKEN,'Accept':'application/json'}});
+      if(!r.ok){var t='';try{t=await r.text();}catch(e){}var err=new Error('http');err.status=r.status;err.body=t;throw err;}
+      return await r.json();
+    }catch(e){
+      lastErr=e;
+      if(e.status) throw e;       // real HTTP error — don't retry
+      if(attempt===1) throw e;    // network/CORS — already retried once
+      await sleep(600);
+    }
+  }
+  throw lastErr;
+}
+
+function go(){
+  TOKEN=document.getElementById('tok').value.trim();
+  TICKER=(document.getElementById('tk').value.trim()||'MU').toUpperCase();
+  PROXY=document.getElementById('proxy').value.trim();
+  if(!TOKEN){setStatus('err','token required');banner('info','<b>API token required.</b> Paste your Unusual Whales API token above (Settings → API on unusualwhales.com), then press Load.');return;}
+  saveCfg(); clearBanner(); load();
+}
+
+async function load(){
+  var t=TICKER;
+  setStatus('load','loading '+t+'…');
+  document.getElementById('skel').style.display='none';
+  var labels=['gamma (GEX)','options flow','max pain','dark pool'];
+  var settled=await Promise.allSettled([
+    api('/api/stock/'+t+'/greek-exposure/strike'),
+    api('/api/stock/'+t+'/flow-per-expiry'),
+    api('/api/stock/'+t+'/max-pain'),
+    api('/api/darkpool/'+t+'?limit=200&order_by=premium&order=desc')
+  ]);
+  GEX_ERR='';
+  var okc=0, failed=[], detail=[], firstReason=null;
+  function R(i){ if(settled[i].status==='fulfilled'){okc++; return rows(settled[i].value);} var rs=reasonStr(settled[i].reason); failed.push(labels[i]); detail.push(labels[i]+' → '+rs); if(i===0)GEX_ERR=rs; if(!firstReason)firstReason=settled[i].reason; return []; }
+  var g=R(0), f=R(1), m=R(2), d=R(3);
+
+  if(okc===0){ handleErr(firstReason||new Error('net'), t); return; }
+
+  // diagnose GEX that returns 200 but no usable rows (parse vs plan vs timing)
+  if(settled[0].status==='fulfilled' && g.length===0){
+    var rawG=settled[0].value||{}; var arrG=rawG.data||rawG.result||rawG.chains;
+    GEX_ERR='200 OK but 0 strikes · top keys ['+Object.keys(rawG).join(', ')+']'+
+      (Array.isArray(arrG)?(' · array length '+arrG.length+(arrG.length?' · row keys ['+Object.keys(arrG[0]).slice(0,12).join(', ')+']':'')):' · no array under data/result/chains');
+  }
+
+  render(t, g, f, m, d);
+  document.getElementById('view').classList.add('show');
+  var now=new Date().toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+  if(okc<4){
+    setStatus('warn','partial '+okc+'/4 · '+now);
+    banner('info','<b>Loaded '+okc+' of 4 data feeds.</b> Couldn’t fetch — '+detail.join(' · ')+'. Everything else below is live. If a feed shows <b>HTTP 403</b>, your Unusual Whales API plan doesn’t include that endpoint (GEX/Greeks is a separate add-on on some plans). Press <b>Refresh</b> to retry.');
+  } else if(GEX_ERR){
+    setStatus('warn','gamma empty · '+now);
+    banner('info','<b>Gamma feed returned no usable rows.</b> '+GEX_ERR+'. The other panels are live — this tells us exactly what the endpoint sent back.');
+  } else { setStatus('ok','updated '+now); clearBanner(); }
+}
+
+function handleErr(e,t){
+  if(e && e.status){
+    var m={401:'Invalid or unauthorized API token.',403:'Your plan does not permit this endpoint.',404:'No data for ticker "'+t+'" (check the symbol).',422:'Request rejected (422) — likely an unknown ticker.',429:'Rate limited by Unusual Whales — wait a moment and refresh.'}[e.status]||('API error '+e.status+'.');
+    setStatus('err','error '+e.status);
+    banner('err','<b>'+m+'</b>'+(e.body?' <span style="color:var(--muted)">'+String(e.body).slice(0,160)+'</span>':''));
+  } else {
+    // network / CORS: fetch rejected before a response
+    setStatus('err','blocked');
+    var msg = PROXY
+      ? '<b>The request to your proxy failed.</b> Double-check the Proxy URL ('+PROXY+') is your deployed Cloudflare Worker and is reachable. The Worker must add the <code>Access-Control-Allow-Origin</code> header and forward <code>/api/*</code> to api.unusualwhales.com. Open the Proxy URL directly in a tab to confirm it responds.'
+      : '<b>Your browser blocked the direct call to the Unusual Whales API (CORS).</b> Web pages can’t call the API directly. Fix it by putting your <b>Cloudflare Worker proxy URL</b> in the Proxy field above (see the setup steps I sent), then press Load. Meanwhile, the <b>live links</b> below refresh each panel at the source.';
+    banner('err',msg);
+    document.getElementById('view').classList.add('show');
+    setLinks(t);
+  }
+}
+
+function setLinks(t){
+  var base='https://unusualwhales.com/stock/'+t;
+  document.getElementById('ln-stock').href=base;
+  document.getElementById('ln-gex').href=base+'/greek-exposure';
+  document.getElementById('ln-flow').href=base+'/flow';
+  document.getElementById('ln-dp').href=base+'/dark-pool';
+  document.getElementById('ln-mp').href=base+'/max-pain';
+  var L=[['Overview',base],['Gamma (GEX)',base+'/greek-exposure'],['Flow',base+'/flow'],['Dark pool',base+'/dark-pool'],['Max pain',base+'/max-pain'],['Flow alerts','https://unusualwhales.com/option-flow-alerts?ticker_symbol='+t]];
+  document.getElementById('links').innerHTML=L.map(function(x){return '<a href="'+x[1]+'" target="_blank">'+x[0]+' ↗</a>';}).join('');
+}
+
+function render(t, gex, flow, mp, dp){
+  setLinks(t);
+  document.getElementById('h-tk').textContent=t;
+  document.getElementById('h-fetched').textContent=new Date().toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+
+  // ---- price + name + earnings from max-pain rows ----
+  var spot=0, open=0, earn='';
+  if(mp.length){ spot=num(mp[0].close||mp[0].close_price); open=num(mp[0].open); }
+  if(!spot && dp.length) spot=num(dp[0].price);
+  // sector / earnings often on darkpool rows
+  if(dp.length){ NAME=dp[0].full_name||dp[0].sector||''; earn=dp[0].next_earnings_date||''; }
+  document.getElementById('h-name').textContent=NAME||'';
+  document.getElementById('h-price').textContent=spot?fmtPx(spot):'—';
+  var chgEl=document.getElementById('h-chg');
+  if(spot&&open){var pc=(spot-open)/open*100;chgEl.className='chg '+(pc<0?'down':'up');chgEl.textContent=(pc<0?'▼ ':'▲ ')+Math.abs(pc).toFixed(2)+'% vs open '+fmtPx(open);}
+  else chgEl.textContent='';
+  document.getElementById('h-earn').textContent=earn?('Earnings: '+earn):'';
+
+  // ---- GEX processing ----
+  var G=gex.map(function(r){return {k:num(r.strike||r.price), net:netGex(r)};}).filter(function(x){return x.k>0;});
+  G.sort(function(a,b){return a.k-b.k;});
+  var totalGex=G.reduce(function(s,x){return s+x.net;},0);
+
+  if(G.length===0){
+    document.getElementById('gx').innerHTML='<div style="color:var(--muted);padding:24px 4px">Gamma (GEX) feed unavailable for this ticker/session — the other panels below are live.</div>';
+    document.getElementById('gx-sub').textContent=''; document.getElementById('gx-note').textContent='';
+    var fp0=num(mp[0]&&mp[0].max_pain);
+    var lvz=[{p:spot,tag:'Spot',cls:'t-spot',z:'Current price.',cur:true}];
+    if(fp0>0)lvz.push({p:fp0,tag:'Max pain',cls:'t-pain',z:'Front-expiry max pain ('+(mp[0]?mp[0].expiry:'')+').'});
+    lvz.sort(function(a,b){return b.p-a.p;});
+    document.getElementById('ladder').innerHTML=lvz.map(function(l){return '<div class="rung'+(l.cur?' cur':'')+'"><div class="lv">'+fmtPx(l.p).replace('.00','')+(l.cur?' ◀':'')+'</div><div class="zone"><span class="tag '+l.cls+'">'+l.tag+'</span>'+l.z+'</div></div>';}).join('');
+    document.getElementById('v-title').textContent='Gamma data unavailable';
+    document.getElementById('v-body').textContent='The GEX feed didn’t return'+(GEX_ERR?' ('+GEX_ERR+')':'')+', so key levels are limited to spot and max pain. Flow, dark pool, and max pain below are live.';
+    document.getElementById('pills').innerHTML='<span class="pill">GEX unavailable</span><span style="margin-left:auto">Live via Unusual Whales API</span>';
+  } else {
+
+  // window around spot
+  var lo=spot*0.90, hi=spot*1.14;
+  var W=G.filter(function(x){return x.k>=lo && x.k<=hi;});
+  if(W.length<6){W=G.slice();} // fallback: show all
+  // downsample to <=46 rows
+  if(W.length>46){var step=Math.ceil(W.length/46);W=W.filter(function(_,i){return i%step===0;});}
+
+  // nearest strike to spot (single highlight)
+  var nearest=W.reduce(function(a,b){return Math.abs(b.k-spot)<Math.abs(a.k-spot)?b:a;},W[0]);
+  // call wall / put wall within a near-money band (not chart edges)
+  var band=W.filter(function(x){return x.k>=spot*0.93 && x.k<=spot*1.08;}); if(!band.length)band=W;
+  var cw=band[0], pw=band[0];
+  band.forEach(function(x){ if(x.net>cw.net)cw=x; if(x.net<pw.net)pw=x; });
+
+  // gamma flip = zero-cross of cumulative net (ascending), nearest to spot
+  var cum=0, flip=null, prevK=null, prevCum=0;
+  for(var i=0;i<G.length;i++){ prevCum=cum; cum+=G[i].net;
+    if(flip===null && prevCum<0 && cum>=0){ flip=G[i].k; }
+  }
+  if(flip===null){ flip = totalGex>=0 ? (G.length?G[0].k:spot) : (G.length?G[G.length-1].k:spot); }
+
+  // ---- gamma chart ----
+  var absSorted=W.map(function(x){return Math.abs(x.net);}).sort(function(a,b){return a-b;});
+  var cap=absSorted[Math.floor(absSorted.length*0.85)]||1; if(cap<=0)cap=1;
+  var maxNet=absSorted[absSorted.length-1]||1;
+  document.getElementById('gx-sub').textContent='Net call+put spot GEX · strikes '+Math.round(W[0].k)+'–'+Math.round(W[W.length-1].k);
+  document.getElementById('gx').innerHTML=W.map(function(x){
+    var isSpot=(x.k===nearest.k);
+    var w=Math.min(Math.abs(x.net)/cap,1)*86;
+    var clip=Math.abs(x.net)>cap;
+    var lab=fmtK(x.net);
+    var neg='',pos='',negLab='',posLab='';
+    if(x.net<0){neg='<div class="bar n" style="width:'+w+'%"></div>';negLab='<span class="vlab">'+lab+(clip?' ◀':'')+'</span>';}
+    if(x.net>0){ if(w>=45){pos='<div class="bar p" style="width:'+w+'%;display:flex;align-items:center;justify-content:flex-end"><span class="vlab in">'+lab+(clip?' ◀':'')+'</span></div>';}
+                 else {pos='<div class="bar p" style="width:'+w+'%"></div>';posLab='<span class="vlab">'+lab+'</span>';} }
+    return '<div class="gxrow'+(isSpot?' spot':'')+'" title="'+Math.round(x.k)+' strike · net GEX '+lab+'">'+
+      '<span class="k">'+Math.round(x.k)+(isSpot?'•':'')+'</span>'+
+      '<span class="neg">'+negLab+neg+'</span><span class="pos">'+pos+posLab+'</span></div>';
+  }).join('');
+  document.getElementById('gx-note').textContent='Bars scaled to ±'+fmtK(cap).replace('+','')+' for resolution; larger bars (max '+fmtK(maxNet)+') are clipped and labeled. Spot row highlighted.';
+
+  // ---- key levels ladder (computed) ----
+  var lv=[
+    {p:cw.k, tag:'Resistance', cls:'t-res', z:'Largest positive-gamma strike ('+fmtK(cw.net)+') — dealers sell into strength here; acts as a magnet/ceiling.'},
+    {p:flip, tag:'Gamma flip', cls:'t-flip', z:'Zero-gamma level. Above it dealers dampen moves; below it they amplify.'},
+    {p:spot, tag:'Spot', cls:'t-spot', z:'Current price.', cur:true},
+    {p:pw.k, tag:'Support', cls:'t-sup', z:'Largest negative-gamma strike ('+fmtK(pw.net)+') — dealer hedging can accelerate moves through here.'},
+    {p:num(mp[0]&&mp[0].max_pain), tag:'Max pain', cls:'t-pain', z:'Front-expiry max pain ('+(mp[0]?mp[0].expiry:'')+') — soft pin target.'}
+  ].filter(function(x){return x.p>0;});
+  lv.sort(function(a,b){return b.p-a.p;});
+  document.getElementById('ladder').innerHTML=lv.map(function(l){
+    return '<div class="rung'+(l.cur?' cur':'')+'"><div class="lv">'+fmtPx(l.p).replace('.00','')+(l.cur?' ◀':'')+
+      '</div><div class="zone"><span class="tag '+l.cls+'">'+l.tag+'</span>'+l.z+'</div></div>';
+  }).join('');
+
+  // ---- verdict (computed) ----
+  var above = spot>=flip;
+  document.getElementById('v-title').textContent = (totalGex>=0?'Net positive gamma':'Net negative gamma')+' · spot '+(above?'above':'below')+' the flip';
+  document.getElementById('v-body').innerHTML =
+    'Net GEX is <b>'+fmtK(totalGex)+'</b> ('+(totalGex>=0?'positive — dealers broadly dampen moves':'negative — dealers broadly amplify moves')+'). '+
+    'Spot '+fmtPx(spot).replace('.00','')+' sits <b>'+(above?'above':'below')+'</b> the gamma flip near <b>'+fmtPx(flip).replace('.00','')+'</b>, so from here dealer hedging tends to '+(above?'stabilize':'accelerate')+' price. '+
+    'Nearest positive-gamma wall (resistance) is <b>'+fmtPx(cw.k).replace('.00','')+'</b>; nearest negative-gamma pocket (support/trapdoor) is <b>'+fmtPx(pw.k).replace('.00','')+'</b>.';
+
+  // ---- pills ----
+  document.getElementById('pills').innerHTML=[
+    'Net GEX '+fmtK(totalGex),
+    'Gamma flip ≈ '+fmtPx(flip).replace('.00',''),
+    'Call wall '+fmtPx(cw.k).replace('.00',''),
+    'Put wall '+fmtPx(pw.k).replace('.00','')
+  ].map(function(p){return '<span class="pill">'+p+'</span>';}).join('')+
+   '<span style="margin-left:auto">Live via Unusual Whales API</span>';
+
+  } // end GEX block
+
+  // ---- flow ----
+  var F=flow.map(function(r){
+    return {e:r.expiry, c:(num(r.call_premium_ask_side)-num(r.call_premium_bid_side))/1e6,
+            p:(num(r.put_premium_ask_side)-num(r.put_premium_bid_side))/1e6};
+  }).sort(function(a,b){return a.e<b.e?-1:1;}).slice(0,6);
+  document.getElementById('flow').innerHTML=F.map(function(f){
+    function cell(x){var c=x>=0?'net-buy':'net-sell';return '<td class="'+c+'">'+(x>0?'+':'')+x.toFixed(1)+'</td>';}
+    var read = (f.c<-1&&f.p>1)?'calls sold / puts bought (bearish tilt)':(f.c>1&&f.p<-1)?'calls bought / puts sold (bullish tilt)':(f.c<-1)?'call selling':(f.p>1)?'put buying':(f.c>1)?'call buying':'two-sided';
+    return '<tr><td>'+f.e+'</td>'+cell(f.c)+cell(f.p)+'<td style="text-align:left;color:var(--ink-2)">'+read+'</td></tr>';
+  }).join('') || '<tr><td colspan="4" style="color:var(--muted)">No flow data.</td></tr>';
+
+  // ---- dark pool ----
+  var D=dp.map(function(r){return {t:r.executed_at, px:num(r.price), sz:num(r.size), prem:num(r.premium)};})
+         .sort(function(a,b){return b.prem-a.prem;}).slice(0,8);
+  // modal price by summed premium (rounded)
+  var byPx={}; dp.forEach(function(r){var k=Math.round(num(r.price));byPx[k]=(byPx[k]||0)+num(r.premium);});
+  var modal=null,best=0; Object.keys(byPx).forEach(function(k){if(byPx[k]>best){best=byPx[k];modal=+k;}});
+  document.getElementById('dp').innerHTML=D.map(function(d){
+    var hi=(modal!=null && Math.round(d.px)===modal);
+    return '<tr class="'+(hi?'hi':'')+'"><td>'+tstr(d.t)+'</td><td>'+fmtPx(d.px)+'</td><td>'+fmtSize(d.sz)+'</td><td>'+fmtUSD(d.prem)+'</td></tr>';
+  }).join('') || '<tr><td colspan="4" style="color:var(--muted)">No dark-pool prints.</td></tr>';
+  document.getElementById('dp-note').textContent = modal!=null ? ('Heaviest dark-pool premium clusters around '+fmtPx(modal).replace('.00','')+' — a key institutional reference level.') : '';
+
+  // ---- max pain ----
+  var M=mp.slice().sort(function(a,b){return a.expiry<b.expiry?-1:1;}).slice(0,7);
+  document.getElementById('mp-head').innerHTML='<th>Expiry</th>'+M.map(function(m){return '<th>'+m.expiry.slice(5)+'</th>';}).join('');
+  document.getElementById('mp-row').innerHTML='<td>Max pain</td>'+M.map(function(m){
+    var v=num(m.max_pain); var far=spot&&(v<spot*0.95); var mark=(spot&&Math.abs(v-spot)<spot*0.01)?' ●':'';
+    return '<td'+(far?' class="net-sell"':'')+'>'+Math.round(v)+mark+'</td>';
+  }).join('');
+}
+
+// ---- init ----
+loadCfg();
+document.getElementById('tk').value=TICKER;
+document.getElementById('proxy').value=PROXY;
+if(TOKEN){document.getElementById('tok').value=TOKEN; setStatus('','token loaded — press Load'); }
+['tk','tok','proxy'].forEach(function(id){document.getElementById(id).addEventListener('keydown',function(e){if(e.key==='Enter')go();});});
+</script>
+</body>
+</html>
